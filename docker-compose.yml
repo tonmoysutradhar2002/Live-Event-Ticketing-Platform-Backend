@@ -1,0 +1,65 @@
+x-backend: &backend
+  build: ./backend
+  environment:
+    NODE_ENV: development
+    PORT: 3000
+    DB_HOST: db
+    DB_PORT: 5432
+    DB_USER: ${DB_USER:-ticket}
+    DB_PASSWORD: ${DB_PASSWORD:-ticket_dev}
+    DB_NAME: ${DB_NAME:-ticketing}
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret}
+    WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev_only_webhook_secret}
+    CORS_ORIGIN: http://localhost:3001
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-ticket}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ticket_dev}
+      POSTGRES_DB: ${DB_NAME:-ticketing}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    command: sh -c "npm run migrate && npm run seed"
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    command: npm start
+    ports: ["3000:3000"]
+    depends_on: &ready
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: npm run worker
+    depends_on: *ready
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000
+    ports: ["3001:3001"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
