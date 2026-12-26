@@ -27,6 +27,15 @@ These variables must have a value. The rest can stay empty.
 | `REDIS_URL`                         | `redis://localhost:6379` |
 | `JWT_SECRET`, `WEBHOOK_SECRET`      | long random values       |
 
+### With Docker
+
+```sh
+docker compose up --build
+```
+
+This starts PostgreSQL, Redis and the API on http://localhost:3000, with the tables and the seed data ready.
+No `.env` file is needed. The worker and the web app are not part of it yet.
+
 ### Test accounts
 
 | Role      | Email                   | Password   |

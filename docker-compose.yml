@@ -1,8 +1,10 @@
+# Works without a .env file. The fallback values are for local use only.
 x-backend: &backend
-  build: ./backend
+  build: .
   environment:
     NODE_ENV: development
     PORT: 3000
+    BACKEND_IP: 0.0.0.0
     DB_HOST: db
     DB_PORT: 5432
     DB_USER: ${DB_USER:-ticket}
@@ -23,12 +25,13 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
       retries: 20
 
   redis:
     image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -44,22 +47,9 @@ services:
     <<: *backend
     command: npm start
     ports: ["3000:3000"]
-    depends_on: &ready
+    depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-
-  worker:
-    <<: *backend
-    command: npm run worker
-    depends_on: *ready
-
-  web:
-    build:
-      context: ./frontend
-      args:
-        NEXT_PUBLIC_API_URL: http://localhost:3000
-    ports: ["3001:3001"]
-    depends_on: [api]
 
 volumes:
   pgdata:
