@@ -33,7 +33,10 @@ const envVarsSchema = Joi.object()
   })
   .unknown();
 
-const { value: envVars, error } = envVarsSchema.prefs({ errors: { label: 'key' } }).validate(process.env);
+// A variable left empty in .env counts as not set, so the defaults above apply
+const env = Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== ''));
+
+const { value: envVars, error } = envVarsSchema.prefs({ errors: { label: 'key' } }).validate(env);
 
 if (error) {
   throw new Error(`Config validation error: ${error.message}`);

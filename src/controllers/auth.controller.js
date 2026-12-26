@@ -78,7 +78,7 @@ const login = catchAsync(async (req, res) => {
       ApiError;
       console.error("Error updating oneTimeCode:", error);
     }
-  }, 180000); // 3 minute in milliseconds
+  }, 180000).unref(); // 3 minutes; unref lets the process exit without waiting
 
   const tokens = await tokenService.generateAuthTokens(user);
   res.status(httpStatus.OK).json(

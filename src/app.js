@@ -23,7 +23,7 @@ if (config.env !== "test") {
 app.use(helmet());
 
 // webhook signatures are checked against the raw body, so this must stay before express.json()
-app.use("/api/v1/webhooks", express.raw({ type: "application/json" }));
+app.use("/webhooks", express.raw({ type: "application/json" }));
 
 // parse json request body
 app.use(express.json());

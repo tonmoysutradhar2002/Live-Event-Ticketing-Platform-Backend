@@ -18,6 +18,15 @@ npm run seed            # test users. WARNING: deletes all existing users
 npm run dev
 ```
 
+These variables must have a value. The rest can stay empty.
+
+| Variable                            | Example                  |
+| ----------------------------------- | ------------------------ |
+| `NODE_ENV`                          | `development`            |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | your PostgreSQL login    |
+| `REDIS_URL`                         | `redis://localhost:6379` |
+| `JWT_SECRET`, `WEBHOOK_SECRET`      | long random values       |
+
 ## Scripts
 
 | Script              | What it does                                                   |
