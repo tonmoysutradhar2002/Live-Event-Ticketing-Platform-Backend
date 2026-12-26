@@ -14,7 +14,7 @@ npm install
 cp .env.example .env    # then fill in the values
 npm run db:create
 npm run migrate
-npm run seed            # test users. WARNING: deletes all existing users
+npm run seed            # the concert and two test users
 npm run dev
 ```
 
@@ -27,6 +27,21 @@ These variables must have a value. The rest can stay empty.
 | `REDIS_URL`                         | `redis://localhost:6379` |
 | `JWT_SECRET`, `WEBHOOK_SECRET`      | long random values       |
 
+### Test accounts
+
+| Role      | Email                   | Password   |
+| --------- | ----------------------- | ---------- |
+| Customer  | `customer@example.com`  | `1qazxsw2` |
+| Organizer | `organizer@example.com` | `1qazxsw2` |
+
+### Loading another venue
+
+Copy `src/seeds/dhakaWinterConcert.js`, change the sections, rows, prices, limits or promotions, then run:
+
+```sh
+npm run seed -- path/to/file.js
+```
+
 ## Scripts
 
 | Script              | What it does                                                   |
@@ -35,7 +50,7 @@ These variables must have a value. The rest can stay empty.
 | `npm start`         | Start the API                                                  |
 | `npm run db:create` | Create the database                                            |
 | `npm run migrate`   | Run new migrations (`npm run migrate -- down` reverts the last) |
-| `npm run seed`      | Replace all users with two test users                          |
+| `npm run seed`      | Add the Dhaka Winter Concert and the test users. Never deletes |
 | `npm test`          | Run the tests on a separate `<DB_NAME>_test` database          |
 
 ## Architecture
