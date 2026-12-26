@@ -6,7 +6,23 @@ C1-C4 are checkpoints, answered before building that part. D1-D7 are decision po
 
 > Row E is empty. One customer holds E-1 and E-2, another holds E-4 and E-5 at the same instant. What goes wrong if only the requested seats are locked, and what is locked instead?
 
-_TODO_
+Ans: If I lock only the requested seats, both holds succeed and E-3 is left alone.
+
+The first customer locks E-1 and E-2. The second locks E-4 and E-5. These are
+different seats, so nobody waits. Neither hold is saved yet, so each request
+still sees the other side of E-3 as free and passes the lonely seat check. After
+both are saved, E-2 and E-4 are taken and E-3 is a single free seat.
+
+A unique constraint on the seat does not help here, because the two customers
+never ask for the same seat.
+
+So I lock the whole row, not the seats. Each hold first runs SELECT ... FOR UPDATE
+on the rows it needs in seat_rows, and only then reads which seats are taken. The
+second customer has to wait. When it is their turn, they can see that E-1 and E-2
+are taken, so their request is blocked because it would leave E-3 alone.
+
+If a selection covers more than one row, I always lock the rows in the same order
+(by row id), so two requests cannot deadlock.
 
 ## D1. Making a double sale impossible (Part A)
 
