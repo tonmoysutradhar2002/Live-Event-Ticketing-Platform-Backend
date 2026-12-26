@@ -34,13 +34,35 @@ _TODO_
 
 > Only two free seats remain, side by side, and a customer wants one. Should the lonely-seat rule block them?
 
-_TODO_
+No, I let them book it. When exactly two free seats are left side by side, a customer may take either one.
+
+Whichever seat they choose, the other one will be alone, so they have no better choice in that gap. If I blocked
+them, both seats could stay empty until a pair comes, and one sold seat is better than none. If three or more seats
+are free together, the rule works as normal, so TC-02 and TC-03 still pass.
+
+The downside is that a single seat is sometimes left over. I accept that, because a seat that is already alone can
+still be booked by one person.
 
 ## C2. Money and rounding (Part B)
 
 > Why is money in a float risky? Show by hand how the service fee and the VAT in TC-11 are rounded.
 
-_TODO_
+A float cannot store most decimal amounts exactly. In JavaScript, 0.1 + 0.2 gives 0.30000000000000004. An error
+that small can still push an amount to the wrong side of a rounding step, and then the total is off by one poisha. So
+I keep all money as whole poisha in integers.
+
+TC-11 by hand, for H-1 to H-4:
+
+| Step                    | Calculation                   | Exact    | Rounded      |
+| ----------------------- | ----------------------------- | -------- | ------------ |
+| Subtotal after discount | 4,488.00 - 359.04             | 4,128.96 | 4,128.96     |
+| Service fee             | 2.5% of 4,128.96              | 103.224  | **103.22**   |
+| VAT                     | 5% of (4,128.96 + 103.22)     | 211.609  | **211.61**   |
+| Payable                 | 4,128.96 + 103.22 + 211.61    | 4,443.79 | **4,444**    |
+
+The fee is 10,322.4 poisha. The part after the point is below half, so it rounds down to 10,322. It is also between
+the limits of 40 and 150 BDT, so it stays as it is. The VAT is 21,160.9 poisha, which rounds up to 21,161. Only the
+payable is rounded to whole BDT.
 
 ## C3. Crash after the payment commit (Part C)
 
