@@ -1,3 +1,34 @@
+# Live Event Ticketing Platform
+
+Customers hold seats, pay and get tickets. Organizers see sales reports.
+Built with Express, PostgreSQL (Sequelize), Redis and Socket.IO.
+
+The design below is the plan. Tables other than `users` and `tokens` are not built yet.
+
+## Setup
+
+Requires Node.js 20+, PostgreSQL and Redis.
+
+```sh
+npm install
+cp .env.example .env    # then fill in the values
+npm run db:create
+npm run migrate
+npm run seed            # test users. WARNING: deletes all existing users
+npm run dev
+```
+
+## Scripts
+
+| Script              | What it does                                                   |
+| ------------------- | -------------------------------------------------------------- |
+| `npm run dev`       | Start the API and restart it on changes                        |
+| `npm start`         | Start the API                                                  |
+| `npm run db:create` | Create the database                                            |
+| `npm run migrate`   | Run new migrations (`npm run migrate -- down` reverts the last) |
+| `npm run seed`      | Replace all users with two test users                          |
+| `npm test`          | Run the tests on a separate `<DB_NAME>_test` database          |
+
 ## Architecture
 
 ```mermaid
@@ -38,6 +69,48 @@ erDiagram
 ```
 
 `webhook_events` has no foreign key, so that every verified delivery can be stored.
+
+### Main columns
+
+Ids and timestamps are left out. All money is integer poisha (1 BDT = 100 poisha).
+Percentages are integer basis points (250 = 2.5%), so no float is used.
+
+| Table          | Columns                                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| events         | venue_id, organizer_id, name, starts_at, max_seats, hold_minutes, fee_bps, fee_min, fee_max, vat_bps, refund_tiers                       |
+| sections       | venue_id, name, price                                                                                                                    |
+| seat_rows      | section_id, label, position                                                                                                              |
+| seats          | row_id, number                                                                                                                           |
+| promotions     | event_id, code, type (EARLY_BIRD, GROUP, COUPON), percent_bps, section_ids, min_seats, min_subtotal, max_discount, ends_at               |
+| bookings       | user_id, event_id, status, idempotency_key, coupon, held_at, expires_at, paid_at, gross, early_bird, discount, service_fee, vat, payable |
+| booking_seats  | booking_id, seat_id, price, net_price                                                                                                    |
+| seat_claims    | event_id, seat_id, booking_id, expires_at (empty once paid)                                                                              |
+| payments       | booking_id, payment_ref, amount, status, reason                                                                                          |
+| webhook_events | event_id (from the gateway), type, payment_ref, raw_body, received_at                                                                    |
+| tickets        | booking_seat_id, code                                                                                                                    |
+| refunds        | booking_seat_id, percent_bps, amount                                                                                                     |
+
+- Limits, fees and refund tiers are columns of `events`, so another venue or event needs no code change.
+- `refund_tiers` is a JSON list such as `[{"hours": 72, "bps": 9000}, {"hours": 24, "bps": 5000}]`.
+- The price is saved on the booking when the hold is created and does not change after that.
+- A claim whose `expires_at` has passed counts as free. The next hold deletes it, so this works without the worker.
+- Cancelling a seat adds a `refunds` row (the amount can be 0) and deletes its claim, so it is on sale again.
+
+### Status values
+
+| Booking from | To        | When                                                       |
+| ------------ | --------- | ---------------------------------------------------------- |
+| HELD         | PAID      | A verified webhook with the right amount                   |
+| HELD         | EXPIRED   | The hold time has passed                                   |
+| EXPIRED      | PAID      | A late payment, and all the seats are still free           |
+| PAID         | CANCELLED | Every seat is cancelled (after some seats it stays PAID)   |
+
+Payment status is `PENDING`, `SUCCEEDED`, `FAILED`, `MISMATCH` or `REFUND_DUE`:
+
+- `FAILED`: the booking stays HELD, so the customer can try again until the hold ends.
+- `MISMATCH`: the amount is not the payable. The booking is not confirmed and `reason` tells the organizer why.
+- `REFUND_DUE`: a late payment for seats that somebody else already has. The booking stays EXPIRED.
+- A success after a failure is accepted. A failure after a success is ignored.
 
 ## Constraints and indexes
 
