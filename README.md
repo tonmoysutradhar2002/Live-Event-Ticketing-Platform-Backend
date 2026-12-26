@@ -3,7 +3,7 @@
 Customers hold seats, pay and get tickets. Organizers see sales reports.
 Built with Express, PostgreSQL (Sequelize), Redis and Socket.IO.
 
-The design below is the plan. Tables other than `users` and `tokens` are not built yet.
+The tables below exist. Holds, pricing, payments, reports and the web app are not built yet.
 
 ## Setup
 
@@ -137,4 +137,7 @@ Payment status is `PENDING`, `SUCCEEDED`, `FAILED`, `MISMATCH` or `REFUND_DUE`:
 | seats         | UNIQUE (row_id, number)                                                   |
 | promotions    | UNIQUE (event_id, code)                                                   |
 
-Money columns are integer poisha with `CHECK (>= 0)`.
+Money columns are integer poisha with `CHECK (>= 0)`. `bookings` also has a CHECK that `paid_at` is set only when the
+status is PAID or CANCELLED.
+
+Extra indexes: `seat_claims (booking_id)`, `payments (booking_id)` and `webhook_events (payment_ref)`.
