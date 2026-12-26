@@ -3,6 +3,7 @@
 
 const BPS = 10000;
 const POISHA_PER_BDT = 100;
+const MS_PER_HOUR = 60 * 60 * 1000;
 
 const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
 
@@ -112,4 +113,18 @@ const priceBooking = (seats, promotions, coupon, at, fees) => {
   };
 };
 
-module.exports = { priceBooking };
+/**
+ * Refund for one cancelled seat. The service fee and VAT are not refunded.
+ *
+ * netPrice: the net price saved with the booking
+ * event:    { startsAt, refundTiers: [{ hours, bps }] }
+ * at:       server time of the cancellation
+ */
+const refundSeat = (netPrice, event, at) => {
+  const hoursLeft = (new Date(event.startsAt) - new Date(at)) / MS_PER_HOUR;
+  const reached = event.refundTiers.filter((tier) => hoursLeft >= tier.hours);
+  const percentBps = Math.max(0, ...reached.map((tier) => tier.bps));
+  return { percentBps, amount: percentOf(netPrice, percentBps) };
+};
+
+module.exports = { priceBooking, refundSeat };

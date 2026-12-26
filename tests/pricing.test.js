@@ -1,4 +1,4 @@
-const { priceBooking } = require("../src/pricing/engine");
+const { priceBooking, refundSeat } = require("../src/pricing/engine");
 const { venue, event, promotions: seedPromotions } = require("../src/seeds/dhakaWinterConcert");
 
 // The seed data in the shape the engine expects. A section name is used as its id.
@@ -103,6 +103,35 @@ describe("net prices", () => {
         }
       }
     }
+  });
+});
+
+describe("refunds", () => {
+  // The event starts on 15 January 2027 at 19:00
+  const refund = (netPrice, at) => refundSeat(bdt(netPrice), event, at);
+
+  test("TC-13: exactly 72 hours before the event is 90%", () => {
+    const at = "2027-01-12T19:00:00+06:00";
+    const c1 = refund(1817.83, at);
+    const g3 = refund(1030.11, at);
+    expect(c1).toEqual({ percentBps: 9000, amount: bdt(1636.05) });
+    expect(g3).toEqual({ percentBps: 9000, amount: bdt(927.1) });
+    expect(c1.amount + g3.amount).toBe(bdt(2563.15));
+  });
+
+  test("TC-13: one second later is 50%", () => {
+    const at = "2027-01-12T19:00:01+06:00";
+    const c1 = refund(1817.83, at);
+    const g3 = refund(1030.11, at);
+    expect(c1).toEqual({ percentBps: 5000, amount: bdt(908.92) });
+    expect(g3).toEqual({ percentBps: 5000, amount: bdt(515.06) });
+    expect(c1.amount + g3.amount).toBe(bdt(1423.98));
+  });
+
+  test("less than 24 hours before the event is 0%", () => {
+    expect(refund(1000, "2027-01-14T19:00:00+06:00").percentBps).toBe(5000);
+    expect(refund(1000, "2027-01-14T19:00:01+06:00")).toEqual({ percentBps: 0, amount: 0 });
+    expect(refund(1000, "2027-01-15T20:00:00+06:00")).toEqual({ percentBps: 0, amount: 0 });
   });
 });
 
