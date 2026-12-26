@@ -1,64 +1,58 @@
-# Live Event Backend
+## Architecture
 
-REST and WebSocket API for live event ticketing, built with Express, PostgreSQL (Sequelize), Redis and Socket.IO.
-
-## Setup
-
-Requires Node.js 20+, PostgreSQL and Redis.
-
-```sh
-npm install
-cp .env.example .env    # then fill in the values
-npm run db:create
-npm run migrate
-npm run seed            # optional test users. WARNING: deletes all existing users
-npm run dev
+```mermaid
+flowchart LR
+  B[Browser] -->|loads pages| W[Web: Next.js]
+  B <-->|REST and WebSocket| A[API: Express + Socket.IO]
+  A --> P[(PostgreSQL)]
+  A --> R[(Redis)]
+  R --> K[Worker: BullMQ]
+  K --> P
+  K -->|seat events| R
+  R -->|seat events| A
+  A --> G[Fake gateway]
+  G -->|signed webhook| A
 ```
 
-The server does not start while a migration is pending.
+## Database schema
 
-### With Docker
-
-Set `DB_USER`, `DB_PASSWORD` and `DB_NAME` in `.env`, then:
-
-```sh
-docker compose up --build
+```mermaid
+erDiagram
+  users ||--o{ tokens : has
+  users ||--o{ events : organizes
+  users ||--o{ bookings : makes
+  venues ||--o{ sections : has
+  venues ||--o{ events : hosts
+  sections ||--o{ seat_rows : has
+  seat_rows ||--o{ seats : has
+  events ||--o{ promotions : offers
+  events ||--o{ bookings : receives
+  events ||--o{ seat_claims : has
+  seats ||--o{ seat_claims : "claimed by"
+  seats ||--o{ booking_seats : "booked in"
+  bookings ||--o{ booking_seats : contains
+  bookings ||--o{ seat_claims : holds
+  bookings ||--o{ payments : has
+  booking_seats ||--o| tickets : gets
+  booking_seats ||--o| refunds : gets
 ```
 
-This starts PostgreSQL (port 5433 on the host), Redis, the migrations and the API on http://localhost:3000.
+`webhook_events` has no foreign key, so that every verified delivery can be stored.
 
-## Scripts
+## Constraints and indexes
 
-| Script | Description |
-| --- | --- |
-| `npm start` / `npm run dev` | Start the API (`dev` restarts on changes) |
-| `npm run db:create` | Create the database |
-| `npm run migrate` | Run pending migrations (`npm run migrate -- down` reverts the last one) |
-| `npm run seed` | Replace all users with two test users |
-| `npm test` | Run the tests against a separate `<DB_NAME>_test` database |
+| Table         | Constraint (each UNIQUE also creates an index)                            |
+| ------------- | ------------------------------------------------------------------------- |
+| seat_claims   | UNIQUE (event_id, seat_id); FK (booking_id, event_id) to bookings         |
+| bookings      | UNIQUE (user_id, idempotency_key); UNIQUE (id, event_id); CHECK on status |
+| booking_seats | UNIQUE (booking_id, seat_id)                                              |
+| payments      | UNIQUE (payment_ref); CHECK on status                                     |
+| tickets       | UNIQUE (booking_seat_id); UNIQUE (code)                                   |
+| refunds       | UNIQUE (booking_seat_id)                                                  |
+| venues        | UNIQUE (name)                                                             |
+| sections      | UNIQUE (venue_id, name)                                                   |
+| seat_rows     | UNIQUE (section_id, label)                                                |
+| seats         | UNIQUE (row_id, number)                                                   |
+| promotions    | UNIQUE (event_id, code)                                                   |
 
-## API
-
-Base path: `/api/v1`. In development, Swagger UI is at `/api/v1/docs`.
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| POST | `/auth/register` | Register a `customer` or `organizer` |
-| POST | `/auth/verify-email` | Verify the emailed code |
-| POST | `/auth/login` | Log in |
-| POST | `/auth/refresh-tokens` | Exchange a refresh token for new tokens |
-| POST | `/auth/logout` | Log out |
-| POST | `/auth/forgot-password` | Email a reset code |
-| POST | `/auth/reset-password` | Reset the password |
-| POST | `/auth/change-password` | Change the password |
-| POST | `/auth/delete-me` | Delete the account |
-| GET | `/users/self/in` | Own profile |
-| PATCH | `/users/self/update` | Update own profile (JSON body) |
-
-## WebSocket
-
-Only the `websocket` transport is accepted, and an access token is required:
-
-```js
-io(url, { transports: ["websocket"], auth: { token: accessToken } });
-```
+Money columns are integer poisha with `CHECK (>= 0)`.
