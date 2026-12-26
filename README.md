@@ -3,7 +3,7 @@
 Customers hold seats, pay and get tickets. Organizers see sales reports.
 Built with Express, PostgreSQL (Sequelize), Redis and Socket.IO.
 
-The tables below exist. Holds, pricing, payments, reports and the web app are not built yet.
+The tables, the seat rules and the pricing engine exist. Holds, payments, reports and the web app are not built yet.
 
 ## Setup
 
