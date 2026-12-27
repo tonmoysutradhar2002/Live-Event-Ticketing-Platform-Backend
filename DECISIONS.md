@@ -28,7 +28,16 @@ If a selection covers more than one row, I always lock the rows in the same orde
 
 > Row locks, a constraint, an isolation level, or a mix? Which alternative was rejected and why?
 
-_TODO_
+I use a mix of a row lock and a unique constraint.
+
+The constraint is `UNIQUE (event_id, seat_id)` on `seat_claims`, where every held or sold seat has one row. Even if my
+code has a bug, PostgreSQL refuses the second claim. The lock is `SELECT ... FOR UPDATE` on the whole seat row. It
+makes requests for the same row wait for each other, so the lonely seat check always sees the latest seats, and a
+customer gets a clear 409 instead of a database error.
+
+I rejected the SERIALIZABLE isolation level. It would also be correct, but it cancels transactions that conflict, and
+the code has to retry them. When many people want the same row, that means many retries. With the lock they simply
+wait their turn.
 
 ## D2. Two free seats, one customer (Part A)
 
