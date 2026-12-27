@@ -21,7 +21,7 @@ workers.forEach((worker) => {
   worker.on("failed", (job, err) =>
     logger.error(`${worker.name}: job ${job?.id} failed (try ${job?.attemptsMade}): ${err.message}`)
   );
-  worker.on("error", (err) => logger.error(`${worker.name}: ${err.message}`));
+  worker.on("error", (err) => logger.error(`${worker.name}: ${err.message || err.code}`));
 });
 
 // Runs a task again and again. The next run waits until the last one is finished.

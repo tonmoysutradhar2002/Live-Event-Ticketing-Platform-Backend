@@ -32,7 +32,7 @@ connectDB().then(() => {
 
   // Seat changes come in through Redis, also from the worker
   const redis = [new Redis(config.redisUrl), new Redis(config.redisUrl)];
-  redis.forEach((client) => client.on("error", (err) => logger.error(`Redis: ${err.message}`)));
+  redis.forEach((client) => client.on("error", (err) => logger.error(`Redis: ${err.message || err.code}`)));
   const io = socketIo(server, {
     cors: { origin: config.corsOrigin },
     transports: ["websocket"],
