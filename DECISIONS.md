@@ -77,13 +77,28 @@ payable is rounded to whole BDT.
 
 > The server commits the payment, then crashes before it answers the webhook and before it queues the ticket job. What happens next, step by step?
 
-_TODO_
+1. The commit is done, so the payment is SUCCEEDED, the booking is PAID and the webhook event is saved. Nothing is lost.
+2. The gateway got no 2xx answer, so it sends the webhook again with the same `event_id` and a new timestamp.
+3. The server is back and checks the signature. It saves this delivery too, and sees that the payment has already
+   succeeded, so it does not change the booking a second time.
+4. It still queues the ticket job, because it cannot know if the first try did that. Then it answers 200.
+5. The job creates one ticket per seat. If it runs twice, `UNIQUE (booking_seat_id)` on `tickets` stops a second one.
+
+If every retry fails as well, the worker still finds the booking: it regularly looks for paid bookings without tickets.
+If the crash happens before the commit, everything is rolled back and the retry starts from the beginning.
 
 ## D3. Payment after the hold expired (Part C)
 
 > What happens when the seats are still free, and what when somebody else bought them? What does the customer see?
 
-_TODO_
+If all the seats are still free, I confirm the booking. The customer has paid and nobody else wants the seats, so a
+refund would help nobody. The check runs under the same row locks as a new hold, so nobody can take a seat in between.
+
+If even one seat belongs to somebody else, the new owner keeps it. The booking stays EXPIRED and the payment is marked
+REFUND_DUE for the full amount. I do not confirm only some of the seats, because the customer chose them together.
+
+In the first case the customer sees a normal paid booking with tickets. In the second case they see that the payment
+came after the hold ended, that the seats are gone, and that the full amount will be refunded.
 
 ## D4. Booking states (Part C)
 
@@ -91,7 +106,11 @@ _TODO_
 
 The allowed transitions are listed under "Status values" in [README.md](README.md#status-values).
 
-_TODO_
+A failed payment is not a booking state. The booking stays HELD, so the customer can try again until the hold ends.
+
+Every status change goes through one function. It locks the booking row, reads the current status and checks it against
+the list of allowed transitions. Anything else is refused, so a late "failed" webhook cannot undo a paid booking. The
+database helps too: a CHECK allows only the known states, and another one allows `paid_at` only for PAID and CANCELLED.
 
 ## D5. Seat map design (Part D)
 
