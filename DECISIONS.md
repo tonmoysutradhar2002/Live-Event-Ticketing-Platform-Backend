@@ -122,7 +122,15 @@ _TODO_
 
 > A browser misses 20 messages while its network is down. How does it notice, and how does it catch up?
 
-_TODO_
+Every event has a version number that goes up by one with each seat change, in the same transaction as the change. Each
+WebSocket message carries the new version, and the seat map is loaded together with its version.
+
+The browser compares the numbers. If the next message is exactly one higher, it applies the change. If it is higher than
+that, something was missed. After a lost connection it asks for the current version when it connects again, so it notices
+even if no new message comes.
+
+To catch up it loads the whole seat map again and does not ask for the 20 missed messages. One seat map is small, and the
+result is always correct, no matter how much was missed. Messages with an old version are ignored.
 
 ## C4. Slow deep pages (Part F)
 
