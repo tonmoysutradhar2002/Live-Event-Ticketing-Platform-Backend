@@ -116,7 +116,20 @@ database helps too: a CHECK allows only the known states, and another one allows
 
 > How does a customer find good seats on a small phone, what comes first, and which idea was dropped?
 
-_TODO_
+The first thing a customer needs is which seats are free and what they cost. So the stage is at the top, the sections
+follow from front to back, and each section shows its price above its rows. The nearest seats come first, and nobody has
+to open a section to look inside.
+
+Every seat has a number or an icon, not only a colour: a cross for sold, a lock for held, a star for your own. On a phone
+the chosen seats, the price and the "Hold seats" button stay at the bottom of the screen, so they are always in reach.
+
+I dropped the idea of fitting every row on the screen of a phone. With 15 seats in a row, a seat would be only about 20 px
+wide at 360 px, and people would tap the wrong one. Seats are now 28 px and long rows scroll sideways. The price for this
+is that the last seats of a row are hidden at first, so a line above the map tells people to swipe.
+
+| Phone (360 px) | Desktop |
+| --- | --- |
+| ![Seat map on a phone](docs/seat-map-mobile.png) | ![Seat map on a desktop](docs/seat-map-desktop.png) |
 
 ## D6. Missed WebSocket messages (Part D)
 
