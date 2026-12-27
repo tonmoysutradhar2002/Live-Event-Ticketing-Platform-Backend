@@ -2,6 +2,7 @@ const express = require("express");
 const config = require("../../config/config");
 const authRoute = require("./auth.routes");
 const userRoute = require("./user.routes");
+const holdRoute = require("./hold.routes");
 const docsRoute = require("./docs.routes");
 
 
@@ -16,7 +17,10 @@ const defaultRoutes = [
     path: "/users",
     route: userRoute,
   },
- 
+  {
+    path: "/holds",
+    route: holdRoute,
+  },
 ];
 
 const devRoutes = [

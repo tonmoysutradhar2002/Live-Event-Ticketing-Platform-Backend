@@ -38,6 +38,7 @@ const errorHandler = (err, req, res, next) => {
   const response = {
     code: statusCode,
     message,
+    ...(err.violations && { violations: err.violations }),
     ...(config.env === 'development' && { stack: err.stack }),
   };
 

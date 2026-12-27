@@ -3,7 +3,7 @@
 Customers hold seats, pay and get tickets. Organizers see sales reports.
 Built with Express, PostgreSQL (Sequelize), Redis and Socket.IO.
 
-The tables, the seat rules and the pricing engine exist. Holds, payments, reports and the web app are not built yet.
+Seat holds and pricing work. Payments, reports and the web app are not built yet.
 
 ## Setup
 
@@ -61,6 +61,24 @@ npm run seed -- path/to/file.js
 | `npm run migrate`   | Run new migrations (`npm run migrate -- down` reverts the last) |
 | `npm run seed`      | Add the Dhaka Winter Concert and the test users. Never deletes |
 | `npm test`          | Run the tests on a separate `<DB_NAME>_test` database          |
+
+## API
+
+All paths start with `/api/v1` and need `Authorization: Bearer <access token>`.
+
+### `POST /holds` (customer)
+
+Holds every seat or none. Needs an `Idempotency-Key` header: a retry with the same key returns the same hold.
+
+```json
+{ "eventId": "...", "seatIds": ["...", "..."], "coupon": "STAGE15" }
+```
+
+| Answer | When                                                                              |
+| ------ | --------------------------------------------------------------------------------- |
+| 201    | The hold, with its price in poisha and `expiresAt`                                |
+| 409    | Some seats are taken. `violations` has `SEAT_TAKEN` with exactly those seats      |
+| 422    | A rule is broken. `violations` lists all of them (`MAX_SEATS`, `LONELY_SEAT`)     |
 
 ## Architecture
 
