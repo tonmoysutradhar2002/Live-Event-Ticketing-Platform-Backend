@@ -3,6 +3,7 @@ const sequelize = require("../config/database");
 const { Booking, Refund, SeatClaim } = require("../models");
 const { refundSeat } = require("../pricing/engine");
 const { changeStatus, lockBooking, getBookingDetails } = require("./booking.service");
+const { seatsChanged } = require("./seat.service");
 const ApiError = require("../utils/ApiError");
 const clock = require("../utils/clock");
 
@@ -38,7 +39,9 @@ const cancelSeats = (userId, bookingId, seatIds) =>
     if (seatsLeft === 0) {
       await changeStatus(bookingId, "CANCELLED", {}, transaction);
     }
-    return getBookingDetails(bookingId, transaction);
+    const details = await getBookingDetails(bookingId, transaction);
+    await seatsChanged(booking.eventId, seatIds, transaction);
+    return details;
   });
 
 module.exports = { cancelSeats };

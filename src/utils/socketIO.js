@@ -3,6 +3,8 @@ const config = require("../config/config");
 const logger = require("../config/logger");
 const { tokenTypes } = require("../config/tokens");
 const { User } = require("../models");
+const { eventRoom } = require("../realtime/publisher");
+const { getVisibleEvent } = require("../services/seat.service");
 
 // The client connects with: io(url, { transports: ["websocket"], auth: { token } })
 const authenticate = async (socket, next) => {
@@ -26,27 +28,22 @@ const socketIO = (io) => {
   io.use(authenticate);
 
   io.on("connection", (socket) => {
-    logger.debug(`Socket ${socket.id} connected`);
-
-    socket.on("join-room", (data, callback) => {
+    // Answers with the current version, so the client knows if its seat map is still correct.
+    // The room is joined first, so no change can be missed in between.
+    socket.on("watch-event", async (eventId, callback) => {
       const reply = typeof callback === "function" ? callback : () => {};
-      if (data?.roomId) {
-        socket.join("room" + data.roomId);
-        reply("Join room successful");
-      } else {
-        reply("Must provide a valid room id");
+      try {
+        await getVisibleEvent(socket.user, eventId);
+        await socket.join(eventRoom(eventId));
+        const event = await getVisibleEvent(socket.user, eventId);
+        reply({ version: event.seatVersion });
+      } catch (error) {
+        logger.debug(`watch-event refused: ${error.message}`);
+        reply({ error: "Event not found" });
       }
     });
 
-    socket.on("leave-room", (data) => {
-      if (data?.roomId) {
-        socket.leave("room" + data.roomId);
-      }
-    });
-
-    socket.on("disconnect", () => {
-      logger.debug(`Socket ${socket.id} disconnected`);
-    });
+    socket.on("unwatch-event", (eventId) => socket.leave(eventRoom(eventId)));
   });
 };
 

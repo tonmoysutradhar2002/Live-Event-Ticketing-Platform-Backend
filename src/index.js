@@ -27,14 +27,23 @@ connectDB().then(() => {
   //initializing socket io
   const socketIo = require("socket.io");
   const socketIO = require("./utils/socketIO");
+  const Redis = require("ioredis");
+  const { createAdapter } = require("@socket.io/redis-adapter");
+
+  // Seat changes come in through Redis, also from the worker
+  const redis = [new Redis(config.redisUrl), new Redis(config.redisUrl)];
+  redis.forEach((client) => client.on("error", (err) => logger.error(`Redis: ${err.message}`)));
   const io = socketIo(server, {
     cors: { origin: config.corsOrigin },
     transports: ["websocket"],
+    adapter: createAdapter(...redis),
+    // A lost connection is noticed within 10 seconds
+    pingInterval: 5000,
+    pingTimeout: 5000,
   });
 
   socketIO(io);
 
-  global.io = io;
 });
 
 const exitHandler = () => {

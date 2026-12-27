@@ -7,6 +7,7 @@ const app = require("../src/app");
 const config = require("../src/config/config");
 const sequelize = require("../src/config/database");
 const socketIO = require("../src/utils/socketIO");
+const { resetVenue } = require("./helpers");
 const { User, Token } = require("../src/models");
 
 const password = "password1";
@@ -87,6 +88,11 @@ describe("socket", () => {
   });
   afterAll(() => io.close());
 
+  let eventId;
+  beforeEach(async () => {
+    eventId = (await resetVenue()).event.id;
+  });
+
   const open = (auth, transports = ["websocket"]) =>
     new Promise((resolve) => {
       const socket = connect(`http://127.0.0.1:${server.address().port}`, { auth, transports, reconnection: false });
@@ -94,20 +100,22 @@ describe("socket", () => {
         socket.close();
         resolve(result);
       };
-      socket.on("connect", () => socket.emit("join-room", { roomId: "1" }, done));
+      socket.on("connect", () => socket.emit("watch-event", eventId, done));
       socket.on("connect_error", (err) => done(`error: ${err.message}`));
     });
 
   test("needs a valid access token", async () => {
+    await User.destroy({ where: { email: "customer@example.com" } });
     await createUser();
     const { access, refresh } = await login();
-    expect(await open({ token: access.token })).toBe("Join room successful");
+    expect(await open({ token: access.token })).toEqual({ version: 0 });
     expect(await open({ token: refresh.token })).toBe("error: Unauthorized");
     expect(await open({ token: "wrong" })).toBe("error: Unauthorized");
     expect(await open({})).toBe("error: Unauthorized");
   });
 
   test("does not accept long polling", async () => {
+    await User.destroy({ where: { email: "customer@example.com" } });
     await createUser();
     const { access } = await login();
     expect(await open({ token: access.token }, ["polling"])).toMatch(/^error/);

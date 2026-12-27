@@ -19,13 +19,14 @@ const resetVenue = async () => {
   return { event, seatIds };
 };
 
+const createToken = (user) => generateToken(user.id, DateTime.now().plus({ hours: 1 }), tokenTypes.ACCESS);
+
 // Customers with an access token, without the slow password hashing
-const createCustomers = async (count) => {
+const createCustomers = async (count, name = "customer") => {
   const users = await User.bulkCreate(
-    Array.from({ length: count }, (_, i) => ({ email: `customer${i}@example.com`, role: "customer" }))
+    Array.from({ length: count }, (_, i) => ({ email: `${name}${i}@example.com`, role: "customer" }))
   );
-  const expires = DateTime.now().plus({ hours: 1 });
-  return users.map((user) => ({ id: user.id, token: generateToken(user.id, expires, tokenTypes.ACCESS) }));
+  return users.map((user) => ({ id: user.id, token: createToken(user) }));
 };
 
 let lastKey = 0;
@@ -55,4 +56,4 @@ const buySeats = async ({ customer, body }) => {
   return bookingId;
 };
 
-module.exports = { resetVenue, createCustomers, postHold, buySeats };
+module.exports = { resetVenue, createToken, createCustomers, postHold, buySeats };

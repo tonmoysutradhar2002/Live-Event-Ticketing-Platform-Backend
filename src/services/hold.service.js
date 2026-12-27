@@ -1,10 +1,10 @@
 const httpStatus = require("http-status");
-const { Op } = require("sequelize");
 const sequelize = require("../config/database");
 const { User, Event, Row, Seat, Booking, BookingSeat, SeatClaim } = require("../models");
 const { priceBooking } = require("../pricing/engine");
 const { checkSelection } = require("./seatRules.service");
 const { getBookingDetails, lockRows } = require("./booking.service");
+const { seatsChanged } = require("./seat.service");
 const ApiError = require("../utils/ApiError");
 const clock = require("../utils/clock");
 
@@ -58,23 +58,26 @@ const loadRows = async (event, rowIds, at, transaction) => {
     ],
     transaction,
   });
-  const rowSeatIds = rows.flatMap((row) => row.seats.map((seat) => seat.id));
-  const inTheseRows = { eventId: event.id, seatId: rowSeatIds };
-
-  // An expired hold is free at once. This does not need the worker.
-  await SeatClaim.destroy({
-    where: { ...inTheseRows, expiresAt: { [Op.lte]: at } },
+  const claims = await SeatClaim.findAll({
+    where: { eventId: event.id, seatId: rows.flatMap((row) => row.seats.map((seat) => seat.id)) },
     transaction,
   });
-  const claims = await SeatClaim.findAll({ where: inTheseRows, transaction });
-  const takenIds = new Set(claims.map((claim) => claim.seatId));
 
-  return rows.map((row) => ({
+  // An expired hold is free at once. This does not need the worker.
+  const expired = claims.filter((claim) => claim.expiresAt && claim.expiresAt <= at);
+  await SeatClaim.destroy({ where: { id: expired.map((claim) => claim.id) }, transaction });
+
+  const freedIds = expired.map((claim) => claim.seatId);
+  const takenIds = new Set(
+    claims.filter((claim) => !expired.includes(claim)).map((claim) => claim.seatId)
+  );
+  const rowsWithSeats = rows.map((row) => ({
     label: row.label,
     position: row.position,
     section: row.section,
     seats: row.seats.map(({ id, number }) => ({ id, number, taken: takenIds.has(id) })),
   }));
+  return { rows: rowsWithSeats, freedIds };
 };
 
 const checkSeats = (rows, seatIds, maxSeats) => {
@@ -160,7 +163,7 @@ const createHold = ({ userId, eventId, seatIds, coupon, idempotencyKey }) =>
       throw new ApiError(httpStatus.BAD_REQUEST, "This event has already started");
     }
 
-    const rows = await loadRows(event, rowIds, at, transaction);
+    const { rows, freedIds } = await loadRows(event, rowIds, at, transaction);
     checkSeats(rows, seatIds, event.maxSeats);
 
     const selected = rows.flatMap((row) =>
@@ -176,7 +179,9 @@ const createHold = ({ userId, eventId, seatIds, coupon, idempotencyKey }) =>
     );
     const price = priceBooking(selected, event.promotions, coupon, at, event);
     const booking = await saveHold({ userId, event, idempotencyKey, coupon, at, price }, transaction);
-    return getBookingDetails(booking.id, transaction);
+    const details = await getBookingDetails(booking.id, transaction);
+    await seatsChanged(event.id, [...new Set([...seatIds, ...freedIds])], transaction);
+    return details;
   });
 
 module.exports = { createHold };

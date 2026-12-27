@@ -15,6 +15,7 @@ const Event = sequelize.define(
     feeMin: { type: DataTypes.INTEGER, allowNull: false },
     feeMax: { type: DataTypes.INTEGER, allowNull: false },
     vatBps: { type: DataTypes.INTEGER, allowNull: false },
+    seatVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     refundTiers: { type: DataTypes.JSONB, allowNull: false },
   },
   { tableName: "events" }

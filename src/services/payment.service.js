@@ -4,6 +4,7 @@ const { Op } = require("sequelize");
 const sequelize = require("../config/database");
 const { Booking, SeatClaim, Payment, WebhookEvent } = require("../models");
 const { changeStatus, lockBooking, currentStatus } = require("./booking.service");
+const { seatsChanged } = require("./seat.service");
 const { addTicketJob } = require("../queues/ticket.queue");
 const ApiError = require("../utils/ApiError");
 const clock = require("../utils/clock");
@@ -78,10 +79,12 @@ const paymentSucceeded = async (payment, booking, seatIds, amount, transaction) 
     if (booking.status === "HELD") {
       await changeStatus(booking.id, "EXPIRED", {}, transaction);
     }
+    await seatsChanged(booking.eventId, seatIds, transaction);
     return;
   }
   await finish("SUCCEEDED");
   await changeStatus(booking.id, "PAID", { paidAt: clock.now() }, transaction);
+  await seatsChanged(booking.eventId, seatIds, transaction);
 };
 
 // Saves and handles the event in one transaction. Returns the payment, or null when it is unknown.

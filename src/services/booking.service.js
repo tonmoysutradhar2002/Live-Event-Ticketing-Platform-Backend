@@ -1,7 +1,9 @@
 const httpStatus = require("http-status");
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
-const { Booking, BookingSeat, Payment, Row, SeatClaim } = require("../models");
+const { Booking, BookingSeat, Row, SeatClaim } = require("../models");
+const { refundSeat } = require("../pricing/engine");
+const { seatsChanged } = require("./seat.service");
 const ApiError = require("../utils/ApiError");
 const clock = require("../utils/clock");
 
@@ -50,10 +52,11 @@ const expireHolds = async () => {
   });
   for (const { id } of expired) {
     await sequelize.transaction(async (transaction) => {
-      const { booking } = await lockBooking(id, transaction);
+      const { booking, bookingSeats } = await lockBooking(id, transaction);
       if (booking.status === "HELD") {
         await changeStatus(id, "EXPIRED", {}, transaction);
         await SeatClaim.destroy({ where: { bookingId: id }, transaction });
+        await seatsChanged(booking.eventId, bookingSeats.map(({ seatId }) => seatId), transaction);
       }
     });
   }
@@ -64,28 +67,26 @@ const expireHolds = async () => {
 const currentStatus = (booking) =>
   booking.status === "HELD" && booking.expiresAt <= clock.now() ? "EXPIRED" : booking.status;
 
-// The booking as the API returns it. All money is integer poisha.
-const getBookingDetails = async (bookingId, transaction) => {
-  const booking = await Booking.findByPk(bookingId, {
-    include: {
-      association: "bookingSeats",
-      include: [{ association: "seat", include: "row" }, "ticket", "refund"],
-    },
-    order: [
-      ["bookingSeats", "seat", "row", "position", "ASC"],
-      ["bookingSeats", "seat", "number", "ASC"],
-    ],
-    transaction,
-  });
-  const payments = await Payment.findAll({
-    where: { bookingId },
-    order: [["createdAt", "DESC"]],
-    transaction,
-  });
+const withDetails = {
+  include: [
+    "event",
+    "payments",
+    { association: "bookingSeats", include: [{ association: "seat", include: "row" }, "ticket", "refund"] },
+  ],
+  order: [
+    ["createdAt", "DESC"],
+    ["bookingSeats", "seat", "row", "position", "ASC"],
+    ["bookingSeats", "seat", "number", "ASC"],
+    ["payments", "createdAt", "DESC"],
+  ],
+};
 
+// The booking as the API returns it. All money is integer poisha.
+const toDetails = (booking) => {
+  const canCancel = booking.status === "PAID";
   return {
     id: booking.id,
-    eventId: booking.eventId,
+    event: { id: booking.event.id, name: booking.event.name, startsAt: booking.event.startsAt },
     status: currentStatus(booking),
     heldAt: booking.heldAt,
     expiresAt: booking.expiresAt,
@@ -108,9 +109,26 @@ const getBookingDetails = async (bookingId, transaction) => {
       // The ticket of a cancelled seat is not valid any more
       ticketCode: ticket && !refund ? ticket.code : null,
       refund: refund && { percentBps: refund.percentBps, amount: refund.amount },
+      refundIfCancelledNow:
+        canCancel && !refund ? refundSeat(netPrice, booking.event, clock.now()).amount : null,
     })),
-    payments: payments.map(({ paymentRef, status, reason }) => ({ paymentRef, status, reason })),
+    payments: booking.payments.map(({ paymentRef, status, reason }) => ({ paymentRef, status, reason })),
   };
+};
+
+const getBookingDetails = async (bookingId, transaction) =>
+  toDetails(await Booking.findByPk(bookingId, { ...withDetails, transaction }));
+
+const listOwnBookings = async (userId) => {
+  // Two steps, because a limit and the joined seats do not work well in one query
+  const latest = await Booking.findAll({
+    attributes: ["id"],
+    where: { userId },
+    order: [["createdAt", "DESC"]],
+    limit: 50,
+  });
+  const bookings = await Booking.findAll({ where: { id: latest.map(({ id }) => id) }, ...withDetails });
+  return bookings.map(toDetails);
 };
 
 // Somebody else's booking answers 404, so nobody learns that it exists
@@ -130,4 +148,5 @@ module.exports = {
   currentStatus,
   getBookingDetails,
   getOwnBooking,
+  listOwnBookings,
 };

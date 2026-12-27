@@ -3,7 +3,8 @@
 Customers hold seats, pay and get tickets. Organizers see sales reports.
 Built with Express, PostgreSQL (Sequelize), Redis and Socket.IO.
 
-Seat holds, pricing, payments, tickets and cancelling work. The live seat map, reports and the web app are not built yet.
+The seat map with live updates, holds, pricing, payments, tickets and cancelling work. Reports and the web app are not
+built yet.
 
 ## Setup
 
@@ -67,6 +68,22 @@ npm run seed -- path/to/file.js
 
 All paths start with `/api/v1` and need `Authorization: Bearer <access token>`.
 
+### Events
+
+- `GET /events`: customers see every event, organizers only their own.
+- `GET /events/:id/seats`: the seat map with prices, the status of each seat (`AVAILABLE`, `HELD` or `SOLD`), its `version`
+  and the server time.
+
+### Live seat updates (WebSocket)
+
+```js
+const socket = io(API_URL, { transports: ["websocket"], auth: { token: accessToken } });
+socket.emit("watch-event", eventId, ({ version, error }) => {}); // the current version
+socket.on("seats", ({ eventId, version, seats }) => {}); // seats: [{ id, status }]
+```
+
+If `version` is more than one higher than the last one, load the seat map again.
+
 ### `POST /holds` (customer)
 
 Holds every seat or none. Needs an `Idempotency-Key` header: a retry with the same key returns the same hold.
@@ -79,10 +96,12 @@ Holds every seat or none. Needs an `Idempotency-Key` header: a retry with the sa
 | ------ | --------------------------------------------------------------------------------- |
 | 201    | The hold, with its price in poisha and `expiresAt`                                |
 | 409    | Some seats are taken. `violations` has `SEAT_TAKEN` with exactly those seats      |
+| 429    | More than `HOLDS_PER_MINUTE` (30 by default) holds by one account                 |
 | 422    | A rule is broken. `violations` lists all of them (`MAX_SEATS`, `LONELY_SEAT`)     |
 
 ### Bookings and payments (customer)
 
+- `GET /bookings`: the last 50 bookings of the customer.
 - `GET /bookings/:id`: the booking with its price, seats and payments. Another customer's booking answers 404.
 - `POST /bookings/:id/payments`: starts a payment and returns `payUrl`, the page of the fake gateway.
 
@@ -150,7 +169,7 @@ Percentages are integer basis points (250 = 2.5%), so no float is used.
 
 | Table          | Columns                                                                                                                                  |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| events         | venue_id, organizer_id, name, starts_at, max_seats, hold_minutes, fee_bps, fee_min, fee_max, vat_bps, refund_tiers                       |
+| events         | venue_id, organizer_id, name, starts_at, max_seats, hold_minutes, fee_bps, fee_min, fee_max, vat_bps, refund_tiers, seat_version         |
 | sections       | venue_id, name, price                                                                                                                    |
 | seat_rows      | section_id, label, position                                                                                                              |
 | seats          | row_id, number                                                                                                                           |
