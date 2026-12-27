@@ -13,6 +13,8 @@ x-backend: &backend
     REDIS_URL: redis://redis:6379
     JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret}
     WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev_only_webhook_secret}
+    WEBHOOK_URL: http://api:3000/webhooks/payment
+    GATEWAY_LATE_SECONDS: ${GATEWAY_LATE_SECONDS:-540}
     CORS_ORIGIN: http://localhost:3001
 
 services:
@@ -47,6 +49,13 @@ services:
     <<: *backend
     command: npm start
     ports: ["3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: npm run worker
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

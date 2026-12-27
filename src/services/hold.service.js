@@ -4,7 +4,7 @@ const sequelize = require("../config/database");
 const { User, Event, Row, Seat, Booking, BookingSeat, SeatClaim } = require("../models");
 const { priceBooking } = require("../pricing/engine");
 const { checkSelection } = require("./seatRules.service");
-const { getBookingDetails } = require("./booking.service");
+const { getBookingDetails, lockRows } = require("./booking.service");
 const ApiError = require("../utils/ApiError");
 const clock = require("../utils/clock");
 
@@ -30,9 +30,8 @@ const findRepeatedHold = async ({ userId, eventId, seatIds, idempotencyKey }, tr
   return booking;
 };
 
-// Locks the whole rows, not only the seats, because the lonely seat rule depends on the
-// neighbours. Always in the same order (by id), so two requests cannot deadlock.
-const lockRows = async (event, seatIds, transaction) => {
+// Locks the whole rows, not only the seats, because the lonely seat rule depends on the neighbours
+const lockRowsOfSeats = async (event, seatIds, transaction) => {
   const seats = await Seat.findAll({
     where: { id: seatIds },
     include: { association: "row", include: "section" },
@@ -44,12 +43,7 @@ const lockRows = async (event, seatIds, transaction) => {
   }
 
   const rowIds = [...new Set(seats.map((seat) => seat.rowId))];
-  await Row.findAll({
-    where: { id: rowIds },
-    order: ["id"],
-    lock: transaction.LOCK.UPDATE,
-    transaction,
-  });
+  await lockRows(rowIds, transaction);
   return rowIds;
 };
 
@@ -160,7 +154,7 @@ const createHold = ({ userId, eventId, seatIds, coupon, idempotencyKey }) =>
       throw new ApiError(httpStatus.NOT_FOUND, "Event not found");
     }
 
-    const rowIds = await lockRows(event, seatIds, transaction);
+    const rowIds = await lockRowsOfSeats(event, seatIds, transaction);
     const at = clock.now(); // after the lock, because waiting for it can take time
     if (at >= event.startsAt) {
       throw new ApiError(httpStatus.BAD_REQUEST, "This event has already started");

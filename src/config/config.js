@@ -15,6 +15,8 @@ const envVarsSchema = Joi.object()
     DB_NAME: Joi.string().required().description('PostgreSQL database name'),
     REDIS_URL: Joi.string().required().description('Redis connection url'),
     WEBHOOK_SECRET: Joi.string().required().description('secret that signs payment webhooks'),
+    WEBHOOK_URL: Joi.string().description('where the fake gateway sends its webhooks'),
+    GATEWAY_LATE_SECONDS: Joi.number().default(540).description('delay of the late webhook button'),
     CORS_ORIGIN: Joi.string().default('http://localhost:3001').description('frontend origin'),
     JWT_SECRET: Joi.string().required().description('JWT secret key'),
     JWT_ACCESS_EXPIRATION_MINUTES: Joi.number().default(30).description('minutes after which access tokens expire'),
@@ -56,6 +58,10 @@ module.exports = {
   redisUrl: envVars.REDIS_URL,
   webhookSecret: envVars.WEBHOOK_SECRET,
   corsOrigin: envVars.CORS_ORIGIN,
+  gateway: {
+    webhookUrl: envVars.WEBHOOK_URL || `http://localhost:${envVars.PORT}/webhooks/payment`,
+    lateSeconds: envVars.GATEWAY_LATE_SECONDS,
+  },
   jwt: {
     secret: envVars.JWT_SECRET,
     accessExpirationMinutes: envVars.JWT_ACCESS_EXPIRATION_MINUTES,

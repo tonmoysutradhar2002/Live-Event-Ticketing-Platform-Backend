@@ -9,6 +9,8 @@ const morgan = require("./config/morgan");
 const { jwtStrategy } = require("./config/passport");
 const { authLimiter } = require("./middlewares/rateLimiter");
 const routes = require("./routes/v1");
+const webhookRoutes = require("./routes/webhook.routes");
+const gatewayRoutes = require("./routes/gateway.routes");
 const { errorConverter, errorHandler } = require("./middlewares/error");
 const ApiError = require("./utils/ApiError");
 
@@ -23,7 +25,7 @@ if (config.env !== "test") {
 app.use(helmet());
 
 // webhook signatures are checked against the raw body, so this must stay before express.json()
-app.use("/webhooks", express.raw({ type: "application/json" }));
+app.use("/webhooks", express.raw({ type: () => true }), webhookRoutes);
 
 // parse json request body
 app.use(express.json());
@@ -48,6 +50,9 @@ if (config.env === "production") {
 
 // v1 api routes
 app.use("/api/v1", routes);
+
+// fake payment gateway
+app.use("/gateway", gatewayRoutes);
 
 //testing API is alive
 app.get("/test", (req, res) => {
