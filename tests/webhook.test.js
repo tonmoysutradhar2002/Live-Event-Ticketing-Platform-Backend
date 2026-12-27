@@ -1,3 +1,4 @@
+jest.mock("../src/queues/ticket.queue");
 const http = require("http");
 const request = require("supertest");
 const app = require("../src/app");
@@ -5,7 +6,9 @@ const config = require("../src/config/config");
 const sequelize = require("../src/config/database");
 const clock = require("../src/utils/clock");
 const { sign } = require("../src/utils/signature");
-const { Booking, Payment, SeatClaim, WebhookEvent } = require("../src/models");
+const { addTicketJob } = require("../src/queues/ticket.queue");
+const { createTickets } = require("../src/services/ticket.service");
+const { Booking, Payment, SeatClaim, Ticket, WebhookEvent } = require("../src/models");
 const { resetVenue, createCustomers, postHold } = require("./helpers");
 
 const HOLD_TIME = "2026-12-31T23:59:59+06:00";
@@ -51,6 +54,7 @@ beforeAll(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 });
 beforeEach(async () => {
+  addTicketJob.mockClear();
   clock.setNow(HOLD_TIME);
   ({ event, seatIds } = await resetVenue());
   [alice, bob] = await createCustomers(2);
@@ -81,7 +85,7 @@ test("a success pays the booking, and its seats never expire", async () => {
   expect(await SeatClaim.count({ where: { bookingId: booking.id, expiresAt: null } })).toBe(5);
 });
 
-test("TC-16: the same event 3 times in parallel pays once, and all are kept", async () => {
+test("TC-16: the same event 3 times in parallel pays once and gives one ticket per seat", async () => {
   for (let round = 0; round < 10; round += 1) {
     await sequelize.query("TRUNCATE bookings, webhook_events CASCADE");
     const booking = await hold(alice, X);
@@ -91,6 +95,12 @@ test("TC-16: the same event 3 times in parallel pays once, and all are kept", as
     expect(await Booking.count({ where: { status: "PAID" } })).toBe(1);
     expect(await SeatClaim.count()).toBe(5);
     expect(await WebhookEvent.count()).toBe(3);
+
+    // Every delivery queues the ticket job. Run them at the same time, as several workers would.
+    const jobs = addTicketJob.mock.calls.splice(0);
+    expect(jobs).toEqual([[booking.id], [booking.id], [booking.id]]);
+    await Promise.all(jobs.map(([bookingId]) => createTickets(bookingId)));
+    expect(await Ticket.count()).toBe(5);
   }
 });
 
@@ -150,6 +160,7 @@ describe("a payment after the hold ended", () => {
       status: "EXPIRED",
       payments: [{ status: "REFUND_DUE" }],
     });
+    expect(addTicketJob).not.toHaveBeenCalled();
     expect((await getBooking(bob, newBooking)).status).toBe("HELD");
     const claims = await SeatClaim.findAll();
     expect(claims.map((claim) => claim.bookingId)).toEqual([newBooking.id, newBooking.id]);

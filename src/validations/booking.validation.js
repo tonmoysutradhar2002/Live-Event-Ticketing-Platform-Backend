@@ -4,4 +4,11 @@ const bookingId = {
   params: Joi.object().keys({ bookingId: Joi.string().uuid().required() }),
 };
 
-module.exports = { bookingId };
+const cancelSeats = {
+  ...bookingId,
+  body: Joi.object().keys({
+    seatIds: Joi.array().items(Joi.string().uuid().lowercase()).min(1).max(100).unique().required(),
+  }),
+};
+
+module.exports = { bookingId, cancelSeats };

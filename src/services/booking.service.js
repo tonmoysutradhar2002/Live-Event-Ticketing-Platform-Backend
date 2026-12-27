@@ -1,5 +1,7 @@
 const httpStatus = require("http-status");
-const { Booking, Payment, Row } = require("../models");
+const { Op } = require("sequelize");
+const sequelize = require("../config/database");
+const { Booking, BookingSeat, Payment, Row, SeatClaim } = require("../models");
 const ApiError = require("../utils/ApiError");
 const clock = require("../utils/clock");
 
@@ -28,6 +30,36 @@ const lockRows = (rowIds, transaction) =>
     transaction,
   });
 
+// Locks the rows of a booking and then the booking itself. A new hold also starts with the rows,
+// so holding, paying, cancelling and expiring cannot deadlock.
+const lockBooking = async (bookingId, transaction) => {
+  const seats = await BookingSeat.findAll({ where: { bookingId }, include: "seat", transaction });
+  await lockRows([...new Set(seats.map(({ seat }) => seat.rowId))], transaction);
+  const booking = await Booking.findByPk(bookingId, { lock: transaction.LOCK.UPDATE, transaction });
+  // Read after the lock, so the refunds are up to date
+  const bookingSeats = await BookingSeat.findAll({ where: { bookingId }, include: "refund", transaction });
+  return { booking, bookingSeats };
+};
+
+// Run by the worker. Expired seats are already free without it, this only tidies up.
+const expireHolds = async () => {
+  const expired = await Booking.findAll({
+    attributes: ["id"],
+    where: { status: "HELD", expiresAt: { [Op.lte]: clock.now() } },
+    limit: 100,
+  });
+  for (const { id } of expired) {
+    await sequelize.transaction(async (transaction) => {
+      const { booking } = await lockBooking(id, transaction);
+      if (booking.status === "HELD") {
+        await changeStatus(id, "EXPIRED", {}, transaction);
+        await SeatClaim.destroy({ where: { bookingId: id }, transaction });
+      }
+    });
+  }
+  return expired.length;
+};
+
 // A hold that has run out counts as expired, even if the worker did not update it yet
 const currentStatus = (booking) =>
   booking.status === "HELD" && booking.expiresAt <= clock.now() ? "EXPIRED" : booking.status;
@@ -37,7 +69,7 @@ const getBookingDetails = async (bookingId, transaction) => {
   const booking = await Booking.findByPk(bookingId, {
     include: {
       association: "bookingSeats",
-      include: { association: "seat", include: "row" },
+      include: [{ association: "seat", include: "row" }, "ticket", "refund"],
     },
     order: [
       ["bookingSeats", "seat", "row", "position", "ASC"],
@@ -68,11 +100,14 @@ const getBookingDetails = async (bookingId, transaction) => {
       vat: booking.vat,
       payable: booking.payable,
     },
-    seats: booking.bookingSeats.map(({ seat, price, netPrice }) => ({
+    seats: booking.bookingSeats.map(({ seat, price, netPrice, ticket, refund }) => ({
       id: seat.id,
       name: `${seat.row.label}-${seat.number}`,
       price,
       netPrice,
+      // The ticket of a cancelled seat is not valid any more
+      ticketCode: ticket && !refund ? ticket.code : null,
+      refund: refund && { percentBps: refund.percentBps, amount: refund.amount },
     })),
     payments: payments.map(({ paymentRef, status, reason }) => ({ paymentRef, status, reason })),
   };
@@ -87,4 +122,12 @@ const getOwnBooking = async (userId, bookingId) => {
   return getBookingDetails(booking.id);
 };
 
-module.exports = { changeStatus, lockRows, currentStatus, getBookingDetails, getOwnBooking };
+module.exports = {
+  changeStatus,
+  lockRows,
+  lockBooking,
+  expireHolds,
+  currentStatus,
+  getBookingDetails,
+  getOwnBooking,
+};

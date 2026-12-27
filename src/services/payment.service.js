@@ -2,8 +2,9 @@ const crypto = require("crypto");
 const httpStatus = require("http-status");
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
-const { Booking, BookingSeat, SeatClaim, Payment, WebhookEvent } = require("../models");
-const { changeStatus, lockRows, currentStatus } = require("./booking.service");
+const { Booking, SeatClaim, Payment, WebhookEvent } = require("../models");
+const { changeStatus, lockBooking, currentStatus } = require("./booking.service");
+const { addTicketJob } = require("../queues/ticket.queue");
 const ApiError = require("../utils/ApiError");
 const clock = require("../utils/clock");
 
@@ -83,8 +84,8 @@ const paymentSucceeded = async (payment, booking, seatIds, amount, transaction) 
   await changeStatus(booking.id, "PAID", { paidAt: clock.now() }, transaction);
 };
 
-// Handles one verified webhook. Returns false when the payment is unknown.
-const handleWebhook = (event, rawBody) =>
+// Saves and handles the event in one transaction. Returns the payment, or null when it is unknown.
+const saveWebhook = (event, rawBody) =>
   sequelize.transaction(async (transaction) => {
     await WebhookEvent.create(
       {
@@ -99,19 +100,12 @@ const handleWebhook = (event, rawBody) =>
 
     const found = await Payment.findOne({ where: { paymentRef: event.payment_ref }, transaction });
     if (!found) {
-      return false;
+      return null;
     }
 
-    // Same lock order as a new hold: rows first. Deliveries of the same payment wait for each other.
-    const bookingSeats = await BookingSeat.findAll({
-      where: { bookingId: found.bookingId },
-      include: "seat",
-      transaction,
-    });
-    await lockRows([...new Set(bookingSeats.map(({ seat }) => seat.rowId))], transaction);
-    const lock = transaction.LOCK.UPDATE;
-    const booking = await Booking.findByPk(found.bookingId, { lock, transaction });
-    const payment = await Payment.findByPk(found.id, { lock, transaction });
+    // Deliveries of the same payment wait for each other here
+    const { booking, bookingSeats } = await lockBooking(found.bookingId, transaction);
+    const payment = await Payment.findByPk(found.id, { lock: transaction.LOCK.UPDATE, transaction });
 
     if (event.type === "payment.succeeded") {
       const seatIds = bookingSeats.map(({ seatId }) => seatId);
@@ -121,7 +115,18 @@ const handleWebhook = (event, rawBody) =>
     if (event.type === "payment.failed" && payment.status === "PENDING") {
       await payment.update({ status: "FAILED", reason: "The payment failed" }, { transaction });
     }
-    return true;
+    return payment;
   });
+
+// Returns false when the payment is unknown
+const handleWebhook = async (event, rawBody) => {
+  const payment = await saveWebhook(event, rawBody);
+  if (payment?.status === "SUCCEEDED") {
+    // Also for a repeated event, because the server may have crashed before queueing the first time.
+    // Not awaited: the gateway must get its answer even when Redis is down.
+    addTicketJob(payment.bookingId);
+  }
+  return payment !== null;
+};
 
 module.exports = { startPayment, handleWebhook };

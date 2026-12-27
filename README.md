@@ -3,7 +3,7 @@
 Customers hold seats, pay and get tickets. Organizers see sales reports.
 Built with Express, PostgreSQL (Sequelize), Redis and Socket.IO.
 
-Seat holds, pricing and payments work. Tickets, cancelling, reports and the web app are not built yet.
+Seat holds, pricing, payments, tickets and cancelling work. The live seat map, reports and the web app are not built yet.
 
 ## Setup
 
@@ -16,7 +16,7 @@ npm run db:create
 npm run migrate
 npm run seed            # the concert and two test users
 npm run dev
-npm run worker          # in a second terminal, sends the webhooks of the fake gateway
+npm run worker          # in a second terminal: tickets, expired holds and gateway webhooks
 ```
 
 These variables must have a value. The rest can stay empty.
@@ -85,6 +85,11 @@ Holds every seat or none. Needs an `Idempotency-Key` header: a retry with the sa
 
 - `GET /bookings/:id`: the booking with its price, seats and payments. Another customer's booking answers 404.
 - `POST /bookings/:id/payments`: starts a payment and returns `payUrl`, the page of the fake gateway.
+
+- `POST /bookings/:id/cancel` with `{ "seatIds": ["..."] }`: cancels seats of a paid booking. Each cancelled seat shows
+  its `refund`, and the seats are on sale again.
+
+Tickets are created by the worker after the payment, so `ticketCode` can be empty for a moment.
 
 The gateway page has four buttons. The late button waits `GATEWAY_LATE_SECONDS` (540 by default). To test a late
 payment without waiting 9 minutes, set it to a lower value and let the hold run out.

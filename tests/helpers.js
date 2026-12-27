@@ -5,6 +5,7 @@ const sequelize = require("../src/config/database");
 const seed = require("../src/utils/seeder");
 const concert = require("../src/seeds/dhakaWinterConcert");
 const { generateToken } = require("../src/services/token.service");
+const { startPayment, handleWebhook } = require("../src/services/payment.service");
 const { tokenTypes } = require("../src/config/tokens");
 const { User, Event, Seat } = require("../src/models");
 
@@ -37,4 +38,21 @@ const postHold = ({ server = app, customer, body, key }) => {
     .send(body);
 };
 
-module.exports = { resetVenue, createCustomers, postHold };
+// Holds and pays without the gateway. Returns the booking id.
+let lastEvent = 0;
+const buySeats = async ({ customer, body }) => {
+  const held = await postHold({ customer, body });
+  const bookingId = held.body.data.attributes.booking.id;
+  const { paymentRef, amount } = await startPayment(customer.id, bookingId);
+  lastEvent += 1;
+  const event = {
+    event_id: `evt_${lastEvent}`,
+    type: "payment.succeeded",
+    payment_ref: paymentRef,
+    amount: amount / 100,
+  };
+  await handleWebhook(event, JSON.stringify(event));
+  return bookingId;
+};
+
+module.exports = { resetVenue, createCustomers, postHold, buySeats };
