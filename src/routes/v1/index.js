@@ -5,6 +5,7 @@ const userRoute = require("./user.routes");
 const eventRoute = require("./event.routes");
 const holdRoute = require("./hold.routes");
 const bookingRoute = require("./booking.routes");
+const reportRoute = require("./report.routes");
 const docsRoute = require("./docs.routes");
 
 
@@ -30,6 +31,10 @@ const defaultRoutes = [
   {
     path: "/bookings",
     route: bookingRoute,
+  },
+  {
+    path: "/reports",
+    route: reportRoute,
   },
 ];
 

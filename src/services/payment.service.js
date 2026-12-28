@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const httpStatus = require("http-status");
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
-const { Booking, SeatClaim, Payment, WebhookEvent } = require("../models");
+const { Booking, BookingSeat, SeatClaim, Payment, WebhookEvent } = require("../models");
 const { changeStatus, lockBooking, currentStatus } = require("./booking.service");
 const { seatsChanged } = require("./seat.service");
 const { addTicketJob } = require("../queues/ticket.queue");
@@ -83,7 +83,9 @@ const paymentSucceeded = async (payment, booking, seatIds, amount, transaction) 
     return;
   }
   await finish("SUCCEEDED");
-  await changeStatus(booking.id, "PAID", { paidAt: clock.now() }, transaction);
+  const paidAt = clock.now();
+  await changeStatus(booking.id, "PAID", { paidAt }, transaction);
+  await BookingSeat.update({ soldAt: paidAt }, { where: { bookingId: booking.id }, transaction });
   await seatsChanged(booking.eventId, seatIds, transaction);
 };
 

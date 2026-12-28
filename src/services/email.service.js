@@ -4,7 +4,7 @@ const logger = require("../config/logger");
 
 const transport = nodemailer.createTransport(
   // Tests must never send real mail
-  config.env === "test" ? { jsonTransport: true } : config.email.smtp
+  config.env === "test" ? { jsonTransport: true } : config.email.smtp,
 );
 /* istanbul ignore next */
 if (config.env !== "test") {
@@ -13,11 +13,10 @@ if (config.env !== "test") {
     .then(() => logger.info("Connected to email server"))
     .catch((err) =>
       logger.warn(
-        "Unable to connect to email server. Make sure you have configured the SMTP options in .env"
-      )
+        "Unable to connect to email server. Make sure you have configured the SMTP options in .env",
+      ),
     );
 }
-
 
 const sendEmail = async (to, subject, html) => {
   const msg = { from: config.email.from, to, subject, html };
@@ -32,10 +31,10 @@ const sendEmailVerification = async (to, otp) => {
     <div
         style="max-width: 32rem; margin: 0 auto; background-color: #ffffff; padding: 2rem; border-radius: 0.75rem; box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15); text-align: center;">
         <img src="https://raw.githubusercontent.com/shadat-hossan/Image-server/refs/heads/main/NEXMOTAG.jpeg"
-            alt="NEXMO TAG" style="max-width: 10rem; margin-bottom: 1.5rem;">
-        <h1 style="font-size: 1.75rem; font-weight: 700; margin-bottom: 1rem; color: #1f2937;">Welcome to NEXMO TAG
+            alt="Event Live" style="max-width: 10rem; margin-bottom: 1.5rem;">
+        <h1 style="font-size: 1.75rem; font-weight: 700; margin-bottom: 1rem; color: #1f2937;">Welcome to Event Live
         </h1>
-        <p style="color: #4b5563; margin-bottom: 1.5rem;">Thank you for joining NEXMO TAG! Your account is almost
+        <p style="color: #4b5563; margin-bottom: 1.5rem;">Thank you for joining Event Live! Your account is almost
             ready.</p>
         <div
             style="background: linear-gradient(135deg, #3b82f6, #06b6d4); color: #ffffff; padding: 1rem; border-radius: 0.5rem; font-size: 2rem; font-weight: 800; letter-spacing: 0.1rem; margin-bottom: 1.5rem;">
@@ -45,7 +44,7 @@ const sendEmailVerification = async (to, otp) => {
         <p style="color: #ff0000; font-size: 0.85rem; margin-top: 1.5rem;">This code expires in <span
                 id="timer">3:00</span>
             minutes.</p>
-        <a href="https://shadat-hossain.netlify.app" style="color: #888; font-size: 12px; text-decoration: none;"
+        <a href="#" style="color: #888; font-size: 12px; text-decoration: none;"
             target="_blank">ᯤ
             Develop by ᯤ</a>
     </div>
@@ -76,7 +75,7 @@ const sendResetPasswordEmail = async (to, otp) => {
                   minutes.</p>
               <p style="color: #6b7280; font-size: 0.875rem; margin-top: 1.5rem;">If you did not request a password reset,
                   please ignore this email.</p>
-              <a href="https://shadat-hossain.netlify.app" style="color: #888; font-size: 12px; text-decoration: none;"
+              <a href="#" style="color: #888; font-size: 12px; text-decoration: none;"
                   target="_blank">ᯤ
                   Develop by ᯤ</a>
           </div>
@@ -84,7 +83,6 @@ const sendResetPasswordEmail = async (to, otp) => {
 `;
   await sendEmail(to, subject, html);
 };
-
 
 const sendVerificationEmail = async (to, token) => {
   const subject = "Email Verification";

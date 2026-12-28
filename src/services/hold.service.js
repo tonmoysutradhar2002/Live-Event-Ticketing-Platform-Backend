@@ -103,7 +103,7 @@ const checkSeats = (rows, seatIds, maxSeats) => {
   }
 };
 
-const saveHold = async ({ userId, event, idempotencyKey, coupon, at, price }, transaction) => {
+const saveHold = async ({ userId, event, idempotencyKey, coupon, at, price, sectionIds }, transaction) => {
   const expiresAt = new Date(at.getTime() + event.holdMinutes * MS_PER_MINUTE);
   const { seats, gross, earlyBird, discount, serviceFee, vat, payable } = price;
 
@@ -129,6 +129,8 @@ const saveHold = async ({ userId, event, idempotencyKey, coupon, at, price }, tr
     seats.map((seat) => ({
       bookingId: booking.id,
       seatId: seat.id,
+      eventId: event.id,
+      sectionId: sectionIds.get(seat.id),
       price: seat.price,
       netPrice: seat.netPrice,
     })),
@@ -178,7 +180,11 @@ const createHold = ({ userId, eventId, seatIds, coupon, idempotencyKey }) =>
         }))
     );
     const price = priceBooking(selected, event.promotions, coupon, at, event);
-    const booking = await saveHold({ userId, event, idempotencyKey, coupon, at, price }, transaction);
+    const sectionIds = new Map(selected.map((seat) => [seat.id, seat.sectionId]));
+    const booking = await saveHold(
+      { userId, event, idempotencyKey, coupon, at, price, sectionIds },
+      transaction
+    );
     const details = await getBookingDetails(booking.id, transaction);
     await seatsChanged(event.id, [...new Set([...seatIds, ...freedIds])], transaction);
     return details;

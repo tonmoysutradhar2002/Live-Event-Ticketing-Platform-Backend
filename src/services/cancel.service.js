@@ -1,6 +1,6 @@
 const httpStatus = require("http-status");
 const sequelize = require("../config/database");
-const { Booking, Refund, SeatClaim } = require("../models");
+const { Booking, BookingSeat, Refund, SeatClaim } = require("../models");
 const { refundSeat } = require("../pricing/engine");
 const { changeStatus, lockBooking, getBookingDetails } = require("./booking.service");
 const { seatsChanged } = require("./seat.service");
@@ -29,11 +29,12 @@ const cancelSeats = (userId, bookingId, seatIds) =>
 
     const at = clock.now();
     await Refund.bulkCreate(
-      selected.map(({ id, netPrice }) => ({ bookingSeatId: id, ...refundSeat(netPrice, own.event, at) })),
+      selected.map(({ id, netPrice }) => ({ bookingSeatId: id, ...refundSeat(netPrice, own.event, at), createdAt: at })),
       { transaction }
     );
     // Without a claim the seats are on sale again
     await SeatClaim.destroy({ where: { bookingId, seatId: seatIds }, transaction });
+    await BookingSeat.update({ soldAt: null }, { where: { bookingId, seatId: seatIds }, transaction });
 
     const seatsLeft = bookingSeats.filter(({ refund }) => !refund).length - selected.length;
     if (seatsLeft === 0) {
