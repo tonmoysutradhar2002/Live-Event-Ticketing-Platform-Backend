@@ -18,7 +18,7 @@ const envVarsSchema = Joi.object()
     WEBHOOK_URL: Joi.string().description('where the fake gateway sends its webhooks'),
     GATEWAY_LATE_SECONDS: Joi.number().default(540).description('delay of the late webhook button'),
     HOLDS_PER_MINUTE: Joi.number().integer().min(1).default(30).description('how often one account can create holds'),
-    CORS_ORIGIN: Joi.string().default('http://localhost:3001').description('frontend origin'),
+    CORS_ORIGIN: Joi.string().default('http://localhost:3333').description('frontend origin'),
     JWT_SECRET: Joi.string().required().description('JWT secret key'),
     JWT_ACCESS_EXPIRATION_MINUTES: Joi.number().default(30).description('minutes after which access tokens expire'),
     JWT_REFRESH_EXPIRATION_DAYS: Joi.number().default(30).description('days after which refresh tokens expire'),

@@ -38,8 +38,12 @@ These variables must have a value. The rest can stay empty.
 docker compose up --build
 ```
 
-This starts PostgreSQL, Redis, the worker and the API on http://localhost:3000, with the tables and the seed data ready.
-No `.env` file is needed. The web app is not part of it yet.
+Then open http://localhost:3333. This starts PostgreSQL, Redis, the API (http://localhost:3000), the worker and the web app,
+with the tables and the seed data ready. No `.env` file is needed. The ports 3000, 3333 and 6379 must be free.
+
+The web app is built from its own repository on GitHub, so the first start needs internet and takes some minutes.
+
+No emails are sent in Docker. The code for a new account is in the log: `docker compose logs api`.
 
 ### Test accounts
 
@@ -251,3 +255,35 @@ Indexes for the reports and the worker ([PERFORMANCE.md](PERFORMANCE.md)):
 | users (email), trigram                                                  | Search for a part of an email  |
 | refunds (created_at)                                                    | Refunds per day                |
 | payments (created_at), only MISMATCH and REFUND_DUE                     | Payment problems               |
+
+## Tests
+
+```sh
+npm test
+```
+
+The tests need PostgreSQL and the `DB_*` values in `.env`, but no Redis. They create their own `<DB_NAME>_test` database. The
+concurrency tests (TC-05, TC-06, TC-07 and TC-16) use real parallel connections.
+
+## Trade-offs
+
+- **A hold locks whole rows of seats**, not only the chosen seats. Customers in the same row wait for each other for a
+  moment, but the lonely-seat rule is always right.
+- **Every seat change updates the event** to raise the version number. Changes of one event finish one after another. In
+  return a browser always notices a missed message.
+- **The tokens are in `localStorage`.** The reasons and the risk are in the README of the web app.
+- **`booking_seats` keeps copies for the reports** (section, event, time of sale). It makes the report fast, but the payment
+  and the cancellation must keep them right.
+- **Two repositories.** Docker Compose builds the web app from GitHub, so the first start needs internet.
+
+## Not finished
+
+- Refunds are calculated and saved, but no money is sent back, because the fake gateway has no refund call.
+- Tickets are shown on the booking page. They are not sent by email.
+- An organizer cannot create events in the web app. Events come from seed files.
+- The browser checks of the web app were done with scripts that are not part of the repository.
+- The bonus tasks (GitHub Actions, live demo, waiting list) are not done.
+
+## Time spent
+
+_TODO: hours_
