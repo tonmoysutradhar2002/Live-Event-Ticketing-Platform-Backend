@@ -165,4 +165,19 @@ and the email search are faster anyway.
 
 > What breaks first, and what would change, in which order?
 
-_TODO_
+20,000 people in one minute is about 330 seat maps per second. I expect the API to break first, not the database locks. Every
+request reads all seats and claims, builds the whole JSON again and uses the single thread of one Node process. The
+answers get slow, browsers try again, and that makes it worse. I have not run a load test for this, so I would do that
+first and check the order below.
+
+1. **Cache the seat map.** The rows, seats and prices do not change, and the statuses change only with the version
+   number. So one copy per version in Redis is enough for everybody. Only the customer's own seats need a small extra query.
+2. **Start more API processes behind a load balancer.** This works without new code, because the live updates already go
+   through Redis and the login is a JWT.
+3. **Collect live updates.** One hold now sends a message to all 20,000 open maps. I would send the changes of about 200 ms
+   together. The version check stays the same.
+4. **Protect PostgreSQL.** A connection pooler such as PgBouncer, because every new API process opens its own connections.
+5. **A waiting room**, if it is still too much. It lets people in at the speed that the holds can handle.
+
+I would not change the row locks. They are what makes a double sale impossible, and only people who want the same row wait
+for each other.
