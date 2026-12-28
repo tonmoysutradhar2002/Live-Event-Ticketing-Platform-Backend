@@ -15,7 +15,6 @@ router.post('/reset-password', validate(authValidation.resetPassword), authContr
 router.post('/change-password', auth('common'),validate(authValidation.changePassword), authController.changePassword);
 router.post('/logout', validate(authValidation.logout), authController.logout);
 router.post('/refresh-tokens', validate(authValidation.refreshTokens), authController.refreshTokens);
-router.post('/send-verification-email', auth(), authController.sendVerificationEmail);
 router.post('/delete-me',auth('common'),validate(authValidation.deleteMe),authController.deleteMe);
 
 module.exports = router;
