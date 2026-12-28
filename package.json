@@ -11,6 +11,7 @@
     "migrate": "node src/utils/migrate.js",
     "seed": "node src/utils/seeder.js",
     "seed:big": "node src/scripts/seedBig.js",
+    "answers": "node src/scripts/answers.js",
     "test": "jest --runInBand"
   },
   "author": "Tonmoy Sutradhar",

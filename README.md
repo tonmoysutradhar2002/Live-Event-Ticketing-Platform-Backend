@@ -3,8 +3,11 @@
 Customers hold seats, pay and get tickets. Organizers see sales reports.
 Built with Express, PostgreSQL (Sequelize), Redis and Socket.IO.
 
-The seat map with live updates, holds, pricing, payments, tickets and cancelling work. Reports and the web app are not
-built yet.
+The seat map with live updates, holds, pricing, payments, tickets and cancelling work. So do
+the reports for organizers. The web app is in
+[its own repository](https://github.com/tonmoysutradhar2002/Live-Event-Ticketing-Platform-Dashboard).
+
+More: [DECISIONS.md](DECISIONS.md), [ANSWERS.md](ANSWERS.md), [PERFORMANCE.md](PERFORMANCE.md), [REVIEW.md](REVIEW.md).
 
 ## Setup
 
@@ -62,6 +65,8 @@ npm run seed -- path/to/file.js
 | `npm run db:create` | Create the database                                            |
 | `npm run migrate`   | Run new migrations (`npm run migrate -- down` reverts the last) |
 | `npm run seed`      | Add the Dhaka Winter Concert and the test users. Never deletes |
+| `npm run seed:big`  | Add an event with 200,000 paid bookings, see [PERFORMANCE.md](PERFORMANCE.md) |
+| `npm run answers`   | Print the numbers of [ANSWERS.md](ANSWERS.md)                  |
 | `npm test`          | Run the tests on a separate `<DB_NAME>_test` database          |
 
 ## API
@@ -112,6 +117,17 @@ Tickets are created by the worker after the payment, so `ticketCode` can be empt
 
 The gateway page has four buttons. The late button waits `GATEWAY_LATE_SECONDS` (540 by default). To test a late
 payment without waiting 9 minutes, set it to a lower value and let the hold run out.
+
+### Reports (organizer, only for own events)
+
+The days are business days in Dhaka, both included. Customers get 403, and another organizer's event answers 404.
+
+- `GET /reports/:eventId/daily?from=2026-12-30&to=2027-01-10`: bookings, revenue and refunds of every day, also the empty
+  ones. Revenue counts on the day of the payment, a refund on the day of the cancellation.
+- `GET /reports/:eventId/sections?from=&to=`: seats sold (without the cancelled ones), capacity and occupancy.
+- `GET /reports/:eventId/bookings?from=&to=&email=&status=&limit=&after=`: paid bookings, the newest first. `email` finds a
+  part of the address, `status` is `PAID` or `CANCELLED`. For the next page send `next` of the answer as `after`.
+- `GET /reports/:eventId/payment-problems`: payments with a wrong amount or that must be refunded, with the reason.
 
 ### `POST /webhooks/payment` (gateway, without `/api/v1`)
 
@@ -175,7 +191,7 @@ Percentages are integer basis points (250 = 2.5%), so no float is used.
 | seats          | row_id, number                                                                                                                           |
 | promotions     | event_id, code, type (EARLY_BIRD, GROUP, COUPON), percent_bps, section_ids, min_seats, min_subtotal, max_discount, ends_at               |
 | bookings       | user_id, event_id, status, idempotency_key, coupon, held_at, expires_at, paid_at, gross, early_bird, discount, service_fee, vat, payable |
-| booking_seats  | booking_id, seat_id, price, net_price                                                                                                    |
+| booking_seats  | booking_id, seat_id, event_id, section_id, price, net_price, sold_at (for the reports, empty when not paid or cancelled)                 |
 | seat_claims    | event_id, seat_id, booking_id, expires_at (empty once paid)                                                                              |
 | payments       | booking_id, payment_ref, amount, status, reason                                                                                          |
 | webhook_events | event_id (from the gateway), type, payment_ref, raw_body, received_at                                                                    |
@@ -224,3 +240,14 @@ Money columns are integer poisha with `CHECK (>= 0)`. `bookings` also has a CHEC
 status is PAID or CANCELLED.
 
 Extra indexes: `seat_claims (booking_id)`, `payments (booking_id)` and `webhook_events (payment_ref)`.
+
+Indexes for the reports and the worker ([PERFORMANCE.md](PERFORMANCE.md)):
+
+| Index                                                                   | Used for                       |
+| ----------------------------------------------------------------------- | ------------------------------ |
+| bookings (event_id, paid_at DESC, id DESC) INCLUDE (payable), only paid | Daily sales, booking list      |
+| bookings (expires_at), only HELD                                        | Finding expired holds          |
+| booking_seats (event_id, sold_at) INCLUDE (section_id), only sold       | Seats sold in a short range    |
+| users (email), trigram                                                  | Search for a part of an email  |
+| refunds (created_at)                                                    | Refunds per day                |
+| payments (created_at), only MISMATCH and REFUND_DUE                     | Payment problems               |

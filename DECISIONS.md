@@ -149,7 +149,17 @@ result is always correct, no matter how much was missed. Messages with an old ve
 
 > Why can page 5,000 of the booking list be slow even with an index, and what was done about it?
 
-_TODO_
+An index puts the rows in the right order, but it does not know which row is number 100,000. With `OFFSET 99980` the
+database starts at the first entry, walks past 99,980 rows and throws them away, only to return the next 20. So every
+page is slower than the one before. In my test with 200,000 bookings this took 349 ms.
+
+Now the browser sends the id of the last booking it has seen. The query asks for rows older than that one, by `paid_at` and
+then `id`. The index (event_id, paid_at, id) can jump straight to this place, so page 5,001 takes about 12 ms, the same as
+the first page. The `id` is needed because two bookings can have the same payment time, and without it one could be
+skipped. New bookings also do not move the pages while somebody is reading.
+
+The downside is that people can only go to the next page and back, not straight to page 5,000. For that, the date range
+and the email search are faster anyway.
 
 ## D7. 20,000 people in one minute (Part F)
 
