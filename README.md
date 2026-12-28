@@ -62,16 +62,16 @@ npm run seed -- path/to/file.js
 
 ## Scripts
 
-| Script              | What it does                                                   |
-| ------------------- | -------------------------------------------------------------- |
-| `npm run dev`       | Start the API and restart it on changes                        |
-| `npm start`         | Start the API                                                  |
-| `npm run db:create` | Create the database                                            |
-| `npm run migrate`   | Run new migrations (`npm run migrate -- down` reverts the last) |
-| `npm run seed`      | Add the Dhaka Winter Concert and the test users. Never deletes |
+| Script              | What it does                                                                  |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`       | Start the API and restart it on changes                                       |
+| `npm start`         | Start the API                                                                 |
+| `npm run db:create` | Create the database                                                           |
+| `npm run migrate`   | Run new migrations (`npm run migrate -- down` reverts the last)               |
+| `npm run seed`      | Add the Dhaka Winter Concert and the test users. Never deletes                |
 | `npm run seed:big`  | Add an event with 200,000 paid bookings, see [PERFORMANCE.md](PERFORMANCE.md) |
-| `npm run answers`   | Print the numbers of [ANSWERS.md](ANSWERS.md)                  |
-| `npm test`          | Run the tests on a separate `<DB_NAME>_test` database          |
+| `npm run answers`   | Print the numbers of [ANSWERS.md](ANSWERS.md)                                 |
+| `npm test`          | Run the tests on a separate `<DB_NAME>_test` database                         |
 
 ## API
 
@@ -86,7 +86,10 @@ All paths start with `/api/v1` and need `Authorization: Bearer <access token>`.
 ### Live seat updates (WebSocket)
 
 ```js
-const socket = io(API_URL, { transports: ["websocket"], auth: { token: accessToken } });
+const socket = io(API_URL, {
+  transports: ["websocket"],
+  auth: { token: accessToken },
+});
 socket.emit("watch-event", eventId, ({ version, error }) => {}); // the current version
 socket.on("seats", ({ eventId, version, seats }) => {}); // seats: [{ id, status }]
 ```
@@ -101,12 +104,12 @@ Holds every seat or none. Needs an `Idempotency-Key` header: a retry with the sa
 { "eventId": "...", "seatIds": ["...", "..."], "coupon": "STAGE15" }
 ```
 
-| Answer | When                                                                              |
-| ------ | --------------------------------------------------------------------------------- |
-| 201    | The hold, with its price in poisha and `expiresAt`                                |
-| 409    | Some seats are taken. `violations` has `SEAT_TAKEN` with exactly those seats      |
-| 429    | More than `HOLDS_PER_MINUTE` (30 by default) holds by one account                 |
-| 422    | A rule is broken. `violations` lists all of them (`MAX_SEATS`, `LONELY_SEAT`)     |
+| Answer | When                                                                          |
+| ------ | ----------------------------------------------------------------------------- |
+| 201    | The hold, with its price in poisha and `expiresAt`                            |
+| 409    | Some seats are taken. `violations` has `SEAT_TAKEN` with exactly those seats  |
+| 429    | More than `HOLDS_PER_MINUTE` (30 by default) holds by one account             |
+| 422    | A rule is broken. `violations` lists all of them (`MAX_SEATS`, `LONELY_SEAT`) |
 
 ### Bookings and payments (customer)
 
@@ -135,11 +138,11 @@ The days are business days in Dhaka, both included. Customers get 403, and anoth
 
 ### `POST /webhooks/payment` (gateway, without `/api/v1`)
 
-| Answer | When                                                                         |
-| ------ | ---------------------------------------------------------------------------- |
-| 200    | The event is saved and handled. A repeated event changes nothing             |
-| 401    | Bad signature, or a timestamp more than 5 minutes away. Nothing is changed   |
-| 404    | The event is saved, but the payment is unknown                               |
+| Answer | When                                                                       |
+| ------ | -------------------------------------------------------------------------- |
+| 200    | The event is saved and handled. A repeated event changes nothing           |
+| 401    | Bad signature, or a timestamp more than 5 minutes away. Nothing is changed |
+| 404    | The event is saved, but the payment is unknown                             |
 
 ## Architecture
 
@@ -210,12 +213,12 @@ Percentages are integer basis points (250 = 2.5%), so no float is used.
 
 ### Status values
 
-| Booking from | To        | When                                                       |
-| ------------ | --------- | ---------------------------------------------------------- |
-| HELD         | PAID      | A verified webhook with the right amount                   |
-| HELD         | EXPIRED   | The hold time has passed                                   |
-| EXPIRED      | PAID      | A late payment, and all the seats are still free           |
-| PAID         | CANCELLED | Every seat is cancelled (after some seats it stays PAID)   |
+| Booking from | To        | When                                                     |
+| ------------ | --------- | -------------------------------------------------------- |
+| HELD         | PAID      | A verified webhook with the right amount                 |
+| HELD         | EXPIRED   | The hold time has passed                                 |
+| EXPIRED      | PAID      | A late payment, and all the seats are still free         |
+| PAID         | CANCELLED | Every seat is cancelled (after some seats it stays PAID) |
 
 Payment status is `PENDING`, `SUCCEEDED`, `FAILED`, `MISMATCH` or `REFUND_DUE`:
 
@@ -247,14 +250,14 @@ Extra indexes: `seat_claims (booking_id)`, `payments (booking_id)` and `webhook_
 
 Indexes for the reports and the worker ([PERFORMANCE.md](PERFORMANCE.md)):
 
-| Index                                                                   | Used for                       |
-| ----------------------------------------------------------------------- | ------------------------------ |
-| bookings (event_id, paid_at DESC, id DESC) INCLUDE (payable), only paid | Daily sales, booking list      |
-| bookings (expires_at), only HELD                                        | Finding expired holds          |
-| booking_seats (event_id, sold_at) INCLUDE (section_id), only sold       | Seats sold in a short range    |
-| users (email), trigram                                                  | Search for a part of an email  |
-| refunds (created_at)                                                    | Refunds per day                |
-| payments (created_at), only MISMATCH and REFUND_DUE                     | Payment problems               |
+| Index                                                                   | Used for                      |
+| ----------------------------------------------------------------------- | ----------------------------- |
+| bookings (event_id, paid_at DESC, id DESC) INCLUDE (payable), only paid | Daily sales, booking list     |
+| bookings (expires_at), only HELD                                        | Finding expired holds         |
+| booking_seats (event_id, sold_at) INCLUDE (section_id), only sold       | Seats sold in a short range   |
+| users (email), trigram                                                  | Search for a part of an email |
+| refunds (created_at)                                                    | Refunds per day               |
+| payments (created_at), only MISMATCH and REFUND_DUE                     | Payment problems              |
 
 ## Tests
 
@@ -275,3 +278,11 @@ concurrency tests (TC-05, TC-06, TC-07 and TC-16) use real parallel connections.
 - **`booking_seats` keeps copies for the reports** (section, event, time of sale). It makes the report fast, but the payment
   and the cancellation must keep them right.
 - **Two repositories.** Docker Compose builds the web app from GitHub, so the first start needs internet.
+
+## Not finished
+
+- Refunds are calculated and saved, but no money is sent back, because the fake gateway has no refund call.
+- Tickets are shown on the booking page. They are not sent by email.
+- An organizer cannot create events in the web app. Events come from seed files.
+- The browser checks of the web app were done with scripts that are not part of the repository.
+- The bonus tasks (GitHub Actions, live demo, waiting list) are not done.

@@ -4,8 +4,8 @@
   "description": "Live Event Backend",
   "main": "index.js",
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "nodemon src/index.js",
+    "start": "node init && node src/index.js",
+    "dev": "node init && nodemon src/index.js",
     "worker": "node src/worker.js",
     "db:create": "node src/utils/createDatabase.js",
     "migrate": "node src/utils/migrate.js",
