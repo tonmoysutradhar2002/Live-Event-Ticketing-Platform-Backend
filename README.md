@@ -275,15 +275,3 @@ concurrency tests (TC-05, TC-06, TC-07 and TC-16) use real parallel connections.
 - **`booking_seats` keeps copies for the reports** (section, event, time of sale). It makes the report fast, but the payment
   and the cancellation must keep them right.
 - **Two repositories.** Docker Compose builds the web app from GitHub, so the first start needs internet.
-
-## Not finished
-
-- Refunds are calculated and saved, but no money is sent back, because the fake gateway has no refund call.
-- Tickets are shown on the booking page. They are not sent by email.
-- An organizer cannot create events in the web app. Events come from seed files.
-- The browser checks of the web app were done with scripts that are not part of the repository.
-- The bonus tasks (GitHub Actions, live demo, waiting list) are not done.
-
-## Time spent
-
-_TODO: hours_
